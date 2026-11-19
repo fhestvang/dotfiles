@@ -162,6 +162,26 @@ wezterm.on('format-tab-title', function()
     { Text = '' },
   }
 end)
+-- Mixed-DPI fix (125% laptop panel / 100% external). On a DPI change wezterm
+-- keeps rows/cols and resizes its own window, so a window created at the
+-- primary DPI and tiled onto the external monitor (or moved between monitors)
+-- shrinks to ~0.8x and GlazeWM 3.10.1 never re-tiles it. When this window's DPI
+-- differs from what we last saw, ask GlazeWM to re-apply the tile sizes.
+local glazewm_cli = 'C:\\Program Files\\glzr.io\\GlazeWM\\cli\\glazewm.exe'
+local last_dpi_by_window = {}
+wezterm.on('window-resized', function(window)
+  if not wezterm.target_triple:find('windows') then
+    return
+  end
+  local id = window:window_id()
+  local dpi = window:get_dimensions().dpi
+  if last_dpi_by_window[id] == dpi then
+    return
+  end
+  last_dpi_by_window[id] = dpi
+  wezterm.background_child_process { glazewm_cli, 'command', 'wm-redraw' }
+end)
+
 config.show_new_tab_button_in_tab_bar = false
 -- Removes the fancy tab bar's per-tab close 'x'. Only exists in newer/nightly
 -- WezTerm (post-20240203); on the stable build this key is unknown and a bare
