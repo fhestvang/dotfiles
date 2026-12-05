@@ -404,7 +404,23 @@ report_tool_health() {
 }
 
 install_mise_user() {
+  # mise is foundational -- it installs every other tool -- so pin its own
+  # version fleet-wide and converge existing installs forward, instead of
+  # freezing on whatever shipped at first provisioning. Bump mise_pin + push to
+  # roll the whole fleet on the next hourly chezmoi tick. A fresh machine falls
+  # through to the latest-release install below and converges to the pin on its
+  # next run.
+  local mise_pin="2026.12.3"
   if have mise; then
+    local cur
+    cur="$(mise --version 2>/dev/null | awk '{print $1}')"
+    if [ "$cur" != "$mise_pin" ]; then
+      if mise self-update "$mise_pin" >/dev/null 2>&1; then
+        echo "updated: mise $cur -> $mise_pin"
+      else
+        echo "skip: mise self-update to $mise_pin failed (still $cur)"
+      fi
+    fi
     return
   fi
 
